@@ -1,0 +1,625 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  MapPin, BookOpen, CloudSun, User, Anchor, Fish, Navigation, 
+  Wind, Droplets, Plus, Trash2, Camera, ChevronRight, Award, 
+  Share2, AlertTriangle, Crosshair, RefreshCw, Facebook, Loader
+} from 'lucide-react';
+
+// --- 模擬數據與常數 ---
+
+const MOCK_SPOTS = [
+  { id: 1, name: '基隆八斗子漁港', type: '海釣', difficulty: '易', fish: ['黑鯛', '白帶魚', '石斑'], lat: 25.14, lng: 121.79, tide: '漲潮中' },
+  { id: 2, name: '淡水河口', type: '河口', difficulty: '中', fish: ['烏魚', '鱸魚', '豆仔魚'], lat: 25.17, lng: 121.44, tide: '退潮' },
+  { id: 3, name: '南投日月潭', type: '淡水', difficulty: '易', fish: ['魚虎', '紅魔鬼', '曲腰魚'], lat: 23.85, lng: 120.91, tide: '無' },
+  { id: 4, name: '宜蘭烏石港', type: '磯釣', difficulty: '難', fish: ['黑毛', '白毛', '臭肚'], lat: 24.87, lng: 121.83, tide: '滿潮' },
+  { id: 5, name: '台南安平港', type: '堤防', difficulty: '中', fish: ['沙梭', '花身雞魚', '牛尾'], lat: 22.99, lng: 120.15, tide: '乾潮' },
+];
+
+// 模擬 AI 辨識的魚類庫
+const AI_FISH_DB = [
+  { name: '黑鯛 (Chinu)', confidence: '98%' },
+  { name: '石斑魚 (Grouper)', confidence: '95%' },
+  { name: '軟絲 (Squid)', confidence: '99%' },
+  { name: '白帶魚 (Hairtail)', confidence: '92%' }
+];
+
+// --- 主應用程式 ---
+
+export default function FishingApp() {
+  const [activeTab, setActiveTab] = useState('home');
+  const [myCatches, setMyCatches] = useState([
+    { id: 101, fish: '黑鯛', size: 35, weight: 0.8, location: '八斗子', lat: 25.14, lng: 121.79, date: '2023-10-15' },
+    { id: 102, fish: '鱸魚', size: 60, weight: 2.1, location: '淡水河', lat: 25.17, lng: 121.44, date: '2023-11-02' },
+  ]);
+  const [selectedSpot, setSelectedSpot] = useState(null);
+
+  // 模擬天氣狀態
+  const [weather, setWeather] = useState(null);
+  const [loadingWeather, setLoadingWeather] = useState(true);
+  const [typhoonAlert, setTyphoonAlert] = useState(false);
+
+  // 模擬從 CWA API 獲取數據
+  useEffect(() => {
+    const fetchWeather = async () => {
+      setLoadingWeather(true);
+      // 模擬 API 延遲
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      setWeather({
+        temp: 28,
+        windSpeed: '5級',
+        windDir: '東北風',
+        wave: '中浪轉大浪',
+        tideTime: '17:30 滿潮',
+        location: '新北市'
+      });
+      // 隨機觸發颱風警報
+      setTyphoonAlert(true); 
+      setLoadingWeather(false);
+    };
+
+    fetchWeather();
+  }, []);
+
+  // 頁面切換渲染
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'home':
+        return (
+          <HomeTab 
+            setSelectedSpot={setSelectedSpot} 
+            setActiveTab={setActiveTab} 
+            weather={weather} 
+            loading={loadingWeather}
+            typhoonAlert={typhoonAlert}
+          />
+        );
+      case 'spots':
+        return <SpotsTab selectedSpot={selectedSpot} setSelectedSpot={setSelectedSpot} />;
+      case 'log':
+        return <LogTab catches={myCatches} setCatches={setMyCatches} />;
+      case 'profile':
+        return <ProfileTab catches={myCatches} />;
+      default:
+        return <HomeTab />;
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-screen bg-slate-100 text-slate-800 font-sans overflow-hidden max-w-md mx-auto shadow-2xl border-x border-slate-200 relative">
+      {/* 頂部標題列 */}
+      <header className="bg-gradient-to-r from-blue-600 to-cyan-500 text-white p-4 pt-8 shadow-md z-10">
+        <div className="flex justify-between items-center">
+          <h1 className="text-xl font-bold flex items-center gap-2">
+            <Anchor size={20} />
+            台灣釣魚達人 Pro
+          </h1>
+          <div className="bg-white/20 p-1.5 rounded-full backdrop-blur-sm relative">
+             <CloudSun size={20} />
+             {typhoonAlert && <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-blue-500"></span>}
+          </div>
+        </div>
+      </header>
+
+      {/* 颱風警報跑馬燈 (CWA API 模擬) */}
+      {typhoonAlert && (
+        <div className="bg-red-500 text-white px-4 py-1 text-xs font-bold flex items-center gap-2 animate-pulse z-10">
+          <AlertTriangle size={14} className="fill-yellow-400 text-red-600" />
+          <span>海上颱風警報：強烈颱風接近巴士海峽，請注意安全。</span>
+        </div>
+      )}
+
+      {/* 主要內容區 (可滾動) */}
+      <main className="flex-1 overflow-y-auto pb-20 bg-slate-50 scrollbar-hide">
+        {renderContent()}
+      </main>
+
+      {/* 底部導航列 */}
+      <nav className="absolute bottom-0 w-full bg-white border-t border-slate-200 px-6 py-3 flex justify-between items-center z-20 pb-6 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        <NavItem icon={Navigation} label="首頁" id="home" activeTab={activeTab} setActiveTab={setActiveTab} />
+        <NavItem icon={MapPin} label="釣點" id="spots" activeTab={activeTab} setActiveTab={setActiveTab} />
+        <div className="relative -top-6">
+          <button 
+            onClick={() => setActiveTab('log')}
+            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transform transition-transform active:scale-95 ${activeTab === 'log' ? 'bg-cyan-600 ring-4 ring-cyan-100' : 'bg-blue-600'}`}
+          >
+            <Plus size={28} color="white" strokeWidth={3} />
+          </button>
+        </div>
+        <NavItem icon={BookOpen} label="日記" id="log" activeTab={activeTab} setActiveTab={setActiveTab} />
+        <NavItem icon={User} label="我的" id="profile" activeTab={activeTab} setActiveTab={setActiveTab} />
+      </nav>
+    </div>
+  );
+}
+
+// --- 導航按鈕組件 ---
+const NavItem = ({ icon: Icon, label, id, activeTab, setActiveTab }) => (
+  <button 
+    onClick={() => setActiveTab(id)}
+    className={`flex flex-col items-center gap-1 transition-colors ${activeTab === id ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+  >
+    <Icon size={24} strokeWidth={activeTab === id ? 2.5 : 2} />
+    <span className="text-xs font-medium">{label}</span>
+  </button>
+);
+
+// --- 頁面組件: 首頁 (整合 CWA 氣象) ---
+const HomeTab = ({ setSelectedSpot, setActiveTab, weather, loading, typhoonAlert }) => {
+  return (
+    <div className="p-4 space-y-6">
+      {/* 天氣卡片 */}
+      <div className={`bg-gradient-to-br ${typhoonAlert ? 'from-slate-600 to-slate-800' : 'from-blue-500 to-blue-700'} rounded-2xl p-5 text-white shadow-lg text-center relative overflow-hidden transition-colors duration-500`}>
+        <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
+        
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-8">
+            <RefreshCw className="animate-spin mb-2" />
+            <span className="text-sm">正在連接中央氣象署 API...</span>
+          </div>
+        ) : (
+          <>
+            <h2 className="text-lg font-bold mb-4 flex items-center justify-center gap-2">
+              <MapPin size={18} /> 目前位置：{weather.location}
+            </h2>
+            <div className="grid grid-cols-3 gap-4 divide-x divide-white/20">
+              <div className="flex flex-col items-center gap-1">
+                <Wind size={24} />
+                <span className="text-xs opacity-80">風速</span>
+                <span className="font-bold">{weather.windSpeed}</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <Droplets size={24} />
+                <span className="text-xs opacity-80">潮汐</span>
+                <span className="font-bold whitespace-nowrap text-sm">{weather.tideTime}</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <Navigation size={24} className="rotate-45" />
+                <span className="text-xs opacity-80">風向</span>
+                <span className="font-bold">{weather.windDir}</span>
+              </div>
+            </div>
+            <div className="mt-4 pt-3 border-t border-white/20 text-xs flex justify-between items-center">
+               <span>浪況：{weather.wave}</span>
+               <span className="opacity-70">資料來源: CWA</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* 推薦釣點 */}
+      <div>
+        <div className="flex justify-between items-center mb-3">
+          <h3 className="font-bold text-slate-800 text-lg">本週熱門釣點</h3>
+          <button onClick={() => setActiveTab('spots')} className="text-blue-600 text-sm flex items-center">
+            查看全部 <ChevronRight size={14} />
+          </button>
+        </div>
+        <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide">
+          {MOCK_SPOTS.slice(0, 3).map(spot => (
+            <div 
+              key={spot.id}
+              onClick={() => { setSelectedSpot(spot); setActiveTab('spots'); }}
+              className="min-w-[200px] bg-white p-3 rounded-xl shadow-sm border border-slate-100 cursor-pointer hover:shadow-md transition-all"
+            >
+              <div className="h-24 bg-slate-200 rounded-lg mb-3 relative overflow-hidden group">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent flex items-end p-2">
+                   <span className="text-white text-xs bg-blue-600 px-2 py-0.5 rounded-full">
+                     {spot.type}
+                   </span>
+                </div>
+                <div className="w-full h-full flex items-center justify-center text-slate-400 bg-slate-100">
+                   <Fish size={32} />
+                </div>
+              </div>
+              <h4 className="font-bold text-slate-800">{spot.name}</h4>
+              <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                <span className={`w-2 h-2 rounded-full ${spot.difficulty === '易' ? 'bg-green-500' : spot.difficulty === '中' ? 'bg-yellow-500' : 'bg-red-500'}`}></span>
+                難度: {spot.difficulty}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- 頁面組件: 釣點地圖 ---
+const SpotsTab = ({ selectedSpot, setSelectedSpot }) => {
+  return (
+    <div className="h-full flex flex-col">
+      <div className="h-64 bg-slate-200 relative group overflow-hidden">
+         <div className="absolute inset-0 flex items-center justify-center flex-col text-slate-400">
+            <MapPin size={48} className="mb-2 text-blue-500 animate-bounce" />
+            <p>互動地圖 (Google Maps 整合)</p>
+         </div>
+         {MOCK_SPOTS.map((spot) => (
+            <div 
+              key={spot.id}
+              className="absolute w-8 h-8 -ml-4 -mt-8 cursor-pointer hover:scale-110 transition-transform"
+              style={{ 
+                top: `${((spot.lat - 22) / 4) * 100}%`, 
+                left: `${((spot.lng - 120) / 2) * 100}%` 
+              }}
+              onClick={() => setSelectedSpot(spot)}
+            >
+               <MapPin className={`${selectedSpot?.id === spot.id ? 'text-red-600 fill-red-600' : 'text-blue-600 fill-white'}`} />
+            </div>
+         ))}
+      </div>
+
+      <div className="flex-1 bg-white rounded-t-2xl -mt-4 relative p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] min-h-[300px]">
+        <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4"></div>
+        
+        {selectedSpot ? (
+          <div className="animate-fadeIn">
+            <button onClick={() => setSelectedSpot(null)} className="text-sm text-slate-400 mb-2 flex items-center hover:text-slate-600">
+               <ChevronRight className="rotate-180" size={14} /> 返回列表
+            </button>
+            <h2 className="text-2xl font-bold text-slate-800 flex items-center justify-between">
+              {selectedSpot.name}
+              <span className="text-sm px-2 py-1 bg-blue-100 text-blue-700 rounded-lg font-normal">{selectedSpot.type}</span>
+            </h2>
+            
+            <div className="mt-4 grid grid-cols-2 gap-4">
+               <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                  <span className="text-xs text-slate-500 block mb-1">GPS 座標</span>
+                  <span className="font-mono text-xs text-slate-700">{selectedSpot.lat}, {selectedSpot.lng}</span>
+               </div>
+               <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                  <span className="text-xs text-slate-500 block mb-1">目前潮汐</span>
+                  <span className="font-bold text-blue-600">{selectedSpot.tide}</span>
+               </div>
+            </div>
+
+            <div className="mt-6">
+               <h3 className="font-bold text-slate-700 mb-3 flex items-center gap-2">
+                  <Fish size={18} /> 常見魚種
+               </h3>
+               <div className="flex flex-wrap gap-2">
+                  {selectedSpot.fish.map((f, idx) => (
+                     <span key={idx} className="px-3 py-1 bg-white border border-slate-200 rounded-full text-sm text-slate-600 shadow-sm">
+                        {f}
+                     </span>
+                  ))}
+               </div>
+            </div>
+            
+            <button className="w-full mt-8 bg-blue-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-blue-200 active:scale-95 transition-all flex items-center justify-center gap-2">
+               <Navigation size={18} /> 開啟 Google 導航
+            </button>
+          </div>
+        ) : (
+          <div>
+            <h2 className="text-lg font-bold text-slate-800 mb-4">所有釣點列表</h2>
+            <div className="space-y-3">
+               {MOCK_SPOTS.map(spot => (
+                 <div 
+                   key={spot.id}
+                   onClick={() => setSelectedSpot(spot)}
+                   className="flex items-center p-3 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer transition-colors"
+                 >
+                    <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0 mr-3">
+                       <MapPin size={20} />
+                    </div>
+                    <div className="flex-1">
+                       <div className="font-bold text-slate-800">{spot.name}</div>
+                       <div className="text-xs text-slate-500">{spot.type} • {spot.fish.join(', ')}</div>
+                    </div>
+                    <ChevronRight size={16} className="text-slate-300" />
+                 </div>
+               ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// --- 頁面組件: 漁獲日記 (整合 GPS & AI 辨識 & 社群分享) ---
+const LogTab = ({ catches, setCatches }) => {
+  const [isAdding, setIsAdding] = useState(false);
+  const [newCatch, setNewCatch] = useState({ fish: '', size: '', weight: '', location: '', lat: null, lng: null });
+  
+  // AI 辨識狀態
+  const [analyzing, setAnalyzing] = useState(false);
+  // GPS 定位狀態
+  const [locating, setLocating] = useState(false);
+
+  // 處理 AI 辨識
+  const handleAIIdentify = () => {
+    setAnalyzing(true);
+    // 模擬影像上傳與辨識過程
+    setTimeout(() => {
+      const randomFish = AI_FISH_DB[Math.floor(Math.random() * AI_FISH_DB.length)];
+      setNewCatch(prev => ({ ...prev, fish: randomFish.name }));
+      setAnalyzing(false);
+    }, 2000);
+  };
+
+  // 處理 GPS 定位
+  const handleGetLocation = () => {
+    setLocating(true);
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setNewCatch(prev => ({
+            ...prev,
+            lat: position.coords.latitude.toFixed(4),
+            lng: position.coords.longitude.toFixed(4),
+            location: 'GPS 定位點'
+          }));
+          setLocating(false);
+        },
+        (error) => {
+          alert("無法獲取位置，請使用預設模擬數據");
+          // Fallback for demo
+          setNewCatch(prev => ({ ...prev, lat: 25.0330, lng: 121.5654, location: '模擬位置' }));
+          setLocating(false);
+        }
+      );
+    } else {
+       setLocating(false);
+       alert("您的瀏覽器不支援定位");
+    }
+  };
+
+  // 處理分享
+  const handleShare = (item) => {
+     const shareData = {
+        title: '台灣釣魚達人',
+        text: `我在 ${item.location} 釣到了一條 ${item.size}cm 的 ${item.fish}！重量 ${item.weight}kg！`,
+        url: 'https://fishing-master-tw.app'
+     };
+
+     if (navigator.share) {
+        navigator.share(shareData).catch(console.error);
+     } else {
+        alert(`模擬分享成功！\n\n內容：${shareData.text}\n(已複製到剪貼簿)`);
+     }
+  };
+
+  const handleAdd = (e) => {
+    e.preventDefault();
+    if (!newCatch.fish) return;
+    const entry = {
+      id: Date.now(),
+      ...newCatch,
+      size: parseFloat(newCatch.size) || 0,
+      weight: parseFloat(newCatch.weight) || 0,
+      date: new Date().toISOString().split('T')[0]
+    };
+    setCatches([entry, ...catches]);
+    setNewCatch({ fish: '', size: '', weight: '', location: '', lat: null, lng: null });
+    setIsAdding(false);
+  };
+
+  if (isAdding) {
+     return (
+        <div className="p-4 animate-fadeIn">
+           <button onClick={() => setIsAdding(false)} className="text-slate-500 mb-4 flex items-center text-sm">
+              <ChevronRight className="rotate-180" size={14} /> 取消
+           </button>
+           <h2 className="text-2xl font-bold text-slate-800 mb-6">新增紀錄</h2>
+           
+           <div className="mb-6 bg-slate-900 rounded-2xl p-4 text-center relative overflow-hidden min-h-[150px] flex flex-col items-center justify-center">
+              {analyzing ? (
+                <div className="z-10 flex flex-col items-center">
+                   <Loader className="animate-spin text-blue-400 mb-2" size={32} />
+                   <p className="text-blue-200 text-sm">AI 正在分析魚種特徵...</p>
+                   <div className="w-48 h-1 bg-slate-700 rounded mt-2 overflow-hidden">
+                      <div className="h-full bg-blue-500 animate-progress"></div>
+                   </div>
+                </div>
+              ) : (
+                 <div className="z-10">
+                    <Camera size={32} className="text-slate-400 mx-auto mb-2" />
+                    <button 
+                       type="button"
+                       onClick={handleAIIdentify}
+                       className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 transition-colors"
+                    >
+                       <Camera size={16} /> 拍照並 AI 辨識
+                    </button>
+                    <p className="text-slate-500 text-xs mt-2">自動識別魚種與尺寸</p>
+                 </div>
+              )}
+              {/* 模擬相機網格 */}
+              <div className="absolute inset-0 opacity-20 pointer-events-none border-2 border-white/10">
+                 <div className="w-full h-1/3 border-b border-white/10 top-0 absolute"></div>
+                 <div className="w-full h-1/3 border-b border-white/10 bottom-0 absolute"></div>
+                 <div className="h-full w-1/3 border-r border-white/10 left-0 absolute"></div>
+                 <div className="h-full w-1/3 border-r border-white/10 right-0 absolute"></div>
+              </div>
+           </div>
+
+           <form onSubmit={handleAdd} className="space-y-4">
+              <div>
+                 <label className="block text-sm font-bold text-slate-700 mb-1">魚種名稱</label>
+                 <input 
+                   type="text" 
+                   placeholder="例如：黑鯛 (可使用 AI 辨識)"
+                   className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none"
+                   value={newCatch.fish}
+                   onChange={e => setNewCatch({...newCatch, fish: e.target.value})}
+                   required
+                 />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                 <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">長度 (cm)</label>
+                    <input 
+                      type="number" 
+                      placeholder="0.0"
+                      className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={newCatch.size}
+                      onChange={e => setNewCatch({...newCatch, size: e.target.value})}
+                    />
+                 </div>
+                 <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-1">重量 (kg)</label>
+                    <input 
+                      type="number" 
+                      placeholder="0.0"
+                      className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={newCatch.weight}
+                      onChange={e => setNewCatch({...newCatch, weight: e.target.value})}
+                    />
+                 </div>
+              </div>
+              <div>
+                 <label className="block text-sm font-bold text-slate-700 mb-1">釣點位置 / GPS</label>
+                 <div className="flex gap-2">
+                    <input 
+                      type="text" 
+                      placeholder="輸入地點"
+                      className="flex-1 p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={newCatch.location}
+                      onChange={e => setNewCatch({...newCatch, location: e.target.value})}
+                    />
+                    <button 
+                      type="button"
+                      onClick={handleGetLocation}
+                      className="bg-slate-100 p-3 rounded-xl text-slate-600 hover:bg-slate-200 transition-colors"
+                      title="獲取 GPS"
+                    >
+                       {locating ? <RefreshCw className="animate-spin" size={20} /> : <Crosshair size={20} />}
+                    </button>
+                 </div>
+                 {newCatch.lat && (
+                    <p className="text-xs text-blue-600 mt-1 flex items-center gap-1">
+                       <MapPin size={10} /> {newCatch.lat}, {newCatch.lng}
+                    </p>
+                 )}
+              </div>
+              <div className="pt-4">
+                 <button type="submit" className="w-full bg-blue-600 text-white font-bold py-4 rounded-xl shadow-lg active:scale-95 transition-transform">
+                    保存紀錄
+                 </button>
+              </div>
+           </form>
+        </div>
+     )
+  }
+
+  return (
+    <div className="p-4">
+       <div className="flex justify-between items-end mb-6">
+          <div>
+             <h2 className="text-2xl font-bold text-slate-800">我的漁獲</h2>
+             <p className="text-slate-500 text-sm">共累積 {catches.length} 條紀錄</p>
+          </div>
+          <button onClick={() => setIsAdding(true)} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-md active:scale-95 transition-transform">
+             + 新增
+          </button>
+       </div>
+
+       <div className="space-y-4">
+          {catches.length === 0 ? (
+             <div className="text-center py-10 text-slate-400">
+                <Fish size={48} className="mx-auto mb-3 opacity-30" />
+                <p>還沒有紀錄喔，快去釣魚吧！</p>
+             </div>
+          ) : (
+             catches.map(item => (
+                <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+                   <div className="flex items-center gap-4 mb-3">
+                      <div className="w-14 h-14 bg-blue-50 rounded-lg flex items-center justify-center text-blue-300">
+                         <Fish size={24} />
+                      </div>
+                      <div className="flex-1">
+                         <div className="flex justify-between items-start">
+                            <h3 className="font-bold text-lg text-slate-800">{item.fish}</h3>
+                            <span className="text-xs text-slate-400">{item.date}</span>
+                         </div>
+                         <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                            <MapPin size={10} /> {item.location} 
+                            {item.lat && <span className="text-[10px] bg-slate-100 px-1 rounded">GPS</span>}
+                         </div>
+                      </div>
+                   </div>
+                   
+                   <div className="grid grid-cols-2 gap-2 mb-3">
+                      <div className="bg-slate-50 p-2 rounded text-center">
+                         <span className="text-xs text-slate-400 block">長度</span>
+                         <span className="font-bold text-slate-700">{item.size} cm</span>
+                      </div>
+                      <div className="bg-slate-50 p-2 rounded text-center">
+                         <span className="text-xs text-slate-400 block">重量</span>
+                         <span className="font-bold text-slate-700">{item.weight} kg</span>
+                      </div>
+                   </div>
+
+                   <div className="flex gap-2 pt-2 border-t border-slate-50">
+                      <button 
+                        onClick={() => handleShare(item)}
+                        className="flex-1 py-2 flex items-center justify-center gap-2 text-sm font-bold text-white bg-[#06c755] rounded-lg hover:bg-[#05b64d] transition-colors"
+                      >
+                         <Share2 size={16} /> 分享戰績
+                      </button>
+                      <button 
+                        onClick={() => setCatches(catches.filter(c => c.id !== item.id))}
+                        className="p-2 text-slate-300 hover:text-red-500 transition-colors"
+                      >
+                         <Trash2 size={18} />
+                      </button>
+                   </div>
+                </div>
+             ))
+          )}
+       </div>
+    </div>
+  );
+};
+
+// --- 頁面組件: 個人中心 ---
+const ProfileTab = ({ catches }) => {
+   const maxLen = Math.max(...catches.map(c => c.size), 0);
+
+   return (
+      <div className="p-4">
+         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 text-center mb-6">
+            <div className="w-24 h-24 bg-gradient-to-tr from-blue-400 to-cyan-300 rounded-full mx-auto mb-4 p-1">
+               <div className="w-full h-full bg-white rounded-full flex items-center justify-center">
+                  <User size={40} className="text-slate-300" />
+               </div>
+            </div>
+            <h2 className="text-xl font-bold text-slate-800">釣魚新手</h2>
+            <p className="text-sm text-slate-500">加入時間：2025年</p>
+            
+            <div className="flex justify-center gap-2 mt-3">
+               <span className="px-3 py-1 bg-yellow-100 text-yellow-700 text-xs font-bold rounded-full flex items-center gap-1">
+                  <Award size={12} /> 等級 3
+               </span>
+            </div>
+         </div>
+
+         <div className="grid grid-cols-2 gap-4 mb-6">
+            <div className="bg-blue-50 p-4 rounded-xl text-center">
+               <span className="text-3xl font-bold text-blue-600 block">{catches.length}</span>
+               <span className="text-xs text-slate-500">總魚獲數</span>
+            </div>
+            <div className="bg-cyan-50 p-4 rounded-xl text-center">
+               <span className="text-3xl font-bold text-cyan-600 block">{maxLen}</span>
+               <span className="text-xs text-slate-500">最大紀錄 (cm)</span>
+            </div>
+         </div>
+
+         <h3 className="font-bold text-slate-800 mb-3">成就勳章</h3>
+         <div className="grid grid-cols-4 gap-2">
+            {['初次釣魚', '十斤大魚', '夜釣達人', '百種圖鑑'].map((badge, i) => (
+               <div key={i} className={`aspect-square rounded-xl flex flex-col items-center justify-center gap-1 p-1 ${i === 0 ? 'bg-yellow-50 border border-yellow-200 text-yellow-700' : 'bg-slate-50 border border-slate-100 text-slate-400 grayscale'}`}>
+                  <Award size={20} />
+                  <span className="text-[10px] font-medium">{badge}</span>
+               </div>
+            ))}
+         </div>
+         
+         <div className="mt-8 p-4 bg-slate-100 rounded-xl text-center">
+            <p className="text-xs text-slate-400">版本 v2.1.0 Pro</p>
+         </div>
+      </div>
+   )
+}
